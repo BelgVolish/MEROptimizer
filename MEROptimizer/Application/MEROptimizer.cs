@@ -546,7 +546,7 @@ public class MerOptimizer
             {
                 Vector3 absScale = new(Math.Abs(scale.x), Math.Abs(scale.y), Math.Abs(scale.z));
 
-                GameObject colliderGo = new($"[MEROCOLLIDER] {primitive.transform.name}") { transform =
+                GameObject colliderGo = new($"[MEROCOLLIDER] {InvisibleTag(primitiveFlags)}{primitive.transform.name}") { transform =
                 {
                     position = position, rotation = rotation, localScale = absScale
                 } };
@@ -867,6 +867,12 @@ public class MerOptimizer
         }
         return false;
     }
+
+    /// <summary>
+    ///     Метка в имени серверного коллайдера невидимого примитива (флаг без Visible): по ней другие плагины
+    ///     отличают невидимые стены, например, турели стреляют сквозь них.
+    /// </summary>
+    public static string InvisibleTag(PrimitiveFlags flags) => flags.HasFlag(PrimitiveFlags.Visible) ? string.Empty : "[INV] ";
 
     public static Collider CreateBestFitCollider(PrimitiveType primitiveType, GameObject colliderGo)
     {

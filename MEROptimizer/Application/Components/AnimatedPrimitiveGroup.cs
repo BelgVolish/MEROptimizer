@@ -138,7 +138,7 @@ public class AnimatedPrimitiveGroup : MonoBehaviour
             if (primitiveFlags.HasFlag(PrimitiveFlags.Collidable) && !MerOptimizer.IsUnderAmert(prim.transform))
             {
                 Vector3 absScale = new(Math.Abs(scale.x), Math.Abs(scale.y), Math.Abs(scale.z));
-                GameObject colliderGo = new($"[MERO_PROXY] {prim.name}")
+                GameObject colliderGo = new($"[MERO_PROXY] {MerOptimizer.InvisibleTag(primitiveFlags)}{prim.name}")
                 {
                     transform =
                     {
