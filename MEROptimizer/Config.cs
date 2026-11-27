@@ -73,4 +73,10 @@ public sealed class Config : IConfig
     [Description("\n#-----Animator Optimization Options-----\n" +
                  "# Enables optimization of animated primitives (freezes them when playing state animations defined via AnimatedStateOptimizer component)")]
     public bool AnimOptimizationEnabled { get; set; } = true;
+
+    [Description("Выключать компонент примитива, снятого с сети (под AMERT и с детьми): он перестаёт тратить кадр на LateUpdate, коллайдер и AMERT работают как прежде. false — как раньше")]
+    public bool DisableUnspawnedToys { get; set; } = false;
+
+    [Description("Оставлять на сервере пустые группы и примитивы, под которыми есть серверные объекты (свет, текст, аниматоры, исключённые части). Иначе клиент не находит родителя, и всё поддерево у игроков пропадает. При скрытой сборке ProjectMER (hidden_build_for_optimizer) так делается всегда. false — как раньше")]
+    public bool KeepParentsOfServerObjects { get; set; } = false;
 }

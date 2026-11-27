@@ -38,6 +38,10 @@ public class MerOptimizer
 
     private bool _hideDistantPrimitives;
 
+    private bool _disableUnspawnedToys;
+
+    private bool _keepParentsOfServerObjects;
+
     public static bool ShouldSpectatorsBeAffectedByPds;
 
     public static bool ShouldTutorialsBeAffectedByDistanceSpawning;
@@ -104,6 +108,8 @@ public class MerOptimizer
         _customSchematicSpawnDistance = config.CustomSchematicSpawnDistance ?? new();
 
         AnimOptimizationEnabled = config.AnimOptimizationEnabled;
+        _disableUnspawnedToys = config.DisableUnspawnedToys;
+        _keepParentsOfServerObjects = config.KeepParentsOfServerObjects;
 
         Exiled.Events.Handlers.Player.Verified += OnVerified;
         Exiled.Events.Handlers.Player.Spawned += OnSpawned;
@@ -397,6 +403,7 @@ public class MerOptimizer
         if (IsDynamiclyDisabled)
         {
             Log.Warn($"Skipping the optimisation of {ev.Schematic.name} because the plugin is dynamically disabled by command (mero.disable)");
+            RevealHiddenBlocks(ev.Schematic);
             return;
         }
 
@@ -407,13 +414,64 @@ public class MerOptimizer
         }
         
         if (_excludedNames.Contains(ev.Schematic.Name.ToLowerInvariant()))
+        {
+            RevealHiddenBlocks(ev.Schematic);
             return;
+        }
 
         Log.Debug($"MERO: SchematicSpawned received for {ev.Schematic.Name}, scheduling optimization");
         Timing.CallDelayed(0.15f, () => ProcessSchematicOptimization(ev));
     }
 
     private void ProcessSchematicOptimization(SchematicSpawnedEventArgs ev)
+    {
+        try
+        {
+            OptimizeSchematic(ev);
+        }
+        finally
+        {
+            RevealHiddenBlocks(ev.Schematic);
+        }
+    }
+
+    /// <summary>Скрытая сборка ProjectMER: разбор закончен — схематик показывает игрокам блоки, оставшиеся на сервере (метод SchematicObject.RevealHiddenBlocks; у старого ProjectMER его нет, и сигнал ничего не делает).</summary>
+    private static void RevealHiddenBlocks(ProjectMER.Features.Objects.SchematicObject schematic)
+    {
+        if (schematic != null)
+            schematic.SendMessage("RevealHiddenBlocks", SendMessageOptions.DontRequireReceiver);
+    }
+
+    /// <summary>Убирает из оптимизации примитивы (обычно пустые группы), под которыми остаются серверные объекты: клиент ставит такой объект по netId родителя, и без родителя на клиенте поддерево пропадает или встаёт не туда.</summary>
+    private void KeepParentsOfServerObjects(ProjectMER.Features.Objects.SchematicObject schematic, Dictionary<PrimitiveObjectToy, bool> primitivesToOptimize)
+    {
+        if (primitivesToOptimize == null || primitivesToOptimize.Count == 0)
+            return;
+
+        bool onlyHidden = !_keepParentsOfServerObjects;
+        if (onlyHidden && !primitivesToOptimize.Keys.Any(p => p.netIdentity.visible == Visibility.ForceHidden))
+            return;
+
+        Transform root = schematic.transform;
+        HashSet<Transform> parents = new();
+        foreach (NetworkIdentity identity in schematic.GetComponentsInChildren<NetworkIdentity>(true))
+        {
+            if (identity.transform == root || (identity.TryGetComponent(out PrimitiveObjectToy optimized) && primitivesToOptimize.ContainsKey(optimized)))
+                continue;
+
+            Transform parent = identity.transform.parent;
+            while (parent != null && parent != root && parents.Add(parent))
+                parent = parent.parent;
+        }
+
+        foreach (Transform parent in parents)
+        {
+            if (parent.TryGetComponent(out PrimitiveObjectToy primitive) && (!onlyHidden || primitive.netIdentity.visible == Visibility.ForceHidden))
+                primitivesToOptimize.Remove(primitive);
+        }
+    }
+
+    private void OptimizeSchematic(SchematicSpawnedEventArgs ev)
     {
         Log.Debug($"MERO: Starting optimization for {ev.Schematic.Name}");
 
@@ -482,6 +540,8 @@ public class MerOptimizer
             Log.Debug($"[MRPO-DIAG] Всего примитивов в схематике: {totalPrims} | аниматоров: {animatorCount} | AMERT компонентов: {amertCount}");
             Log.Debug($"[MRPO-DIAG] Общий пул на оптимизацию (вне аниматоров): {primitivesToOptimize?.Count ?? 0}");
         }
+
+        KeepParentsOfServerObjects(ev.Schematic, primitivesToOptimize);
 
         foreach (AdminToyBase toy in ev.Schematic.GetComponentsInChildren<AdminToyBase>(true))
         {
@@ -607,6 +667,8 @@ public class MerOptimizer
             try
             {
                 NetworkServer.UnSpawn(primitive.gameObject);
+                if (_disableUnspawnedToys)
+                    primitive.enabled = false;
             }
             catch (Exception ex)
             {
