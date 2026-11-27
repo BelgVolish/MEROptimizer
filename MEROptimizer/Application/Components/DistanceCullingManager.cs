@@ -12,6 +12,34 @@ public class DistanceCullingManager : MonoBehaviour
 {
     public static DistanceCullingManager Instance { get; private set; }
 
+    /// <summary>Сколько примитивов ещё не отправлено игроку: очереди кластеров и сетевая очередь (0 — всё, что рядом, у него).</summary>
+    public static int PendingFor(Player player)
+    {
+        if (player == null)
+            return 0;
+
+        int n = NetworkBatcher.Pending(player.Connection as NetworkConnectionToClient);
+        if (Instance == null)
+            return n;
+
+        foreach (List<PrimitiveCluster> list in Instance._spatialGrid.Values)
+        {
+            foreach (PrimitiveCluster c in list)
+            {
+                if (c == null)
+                    continue;
+                if (c.AwaitingSpawnRemaining.TryGetValue(player, out int a))
+                    n += a;
+                if (c.SlowAwaitingSpawn.TryGetValue(player, out int idx))
+                    n += System.Math.Max(0, c.Primitives.Count - idx);
+                if (c.PriorityAwaitingSpawn.TryGetValue(player, out HashSet<ClientSidePrimitive> set))
+                    n += set.Count;
+            }
+        }
+
+        return n;
+    }
+
     private readonly List<OptimizedSchematic> _schematics = [];
     private readonly Dictionary<Player, Dictionary<PrimitiveCluster, bool>> _playerClusterState = new();
     

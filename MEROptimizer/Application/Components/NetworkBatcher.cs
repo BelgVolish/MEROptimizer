@@ -108,6 +108,10 @@ public static class NetworkBatcher
         }
     }
 
+    /// <summary>Сколько сообщений ещё ждут отправки этому соединению.</summary>
+    public static int Pending(NetworkConnectionToClient conn)
+        => conn != null && Queues.TryGetValue(conn, out PlayerQueue queue) ? queue.Messages.Count : 0;
+
     public static void ClearQueue(NetworkConnectionToClient conn)
     {
         if (conn != null && Queues.TryGetValue(conn, out PlayerQueue queue))
