@@ -79,4 +79,7 @@ public sealed class Config : IConfig
 
     [Description("Оставлять на сервере пустые группы и примитивы, под которыми есть серверные объекты (свет, текст, аниматоры, исключённые части). Иначе клиент не находит родителя, и всё поддерево у игроков пропадает. При скрытой сборке ProjectMER (hidden_build_for_optimizer) так делается всегда. false — как раньше")]
     public bool KeepParentsOfServerObjects { get; set; } = false;
+
+    [Description("Разгрузка сервера: рассылка Mirror перебирает на каждое соединение только объекты, изменившиеся за кадр, а не все заспавненные. Игроки получают те же данные. До рестарта переключается командой mero.bcast on|off|verify. false — как раньше")]
+    public bool BroadcastChangedOnly { get; set; } = false;
 }

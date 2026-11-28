@@ -3,6 +3,7 @@ using Exiled.API.Enums;
 using Exiled.API.Features;
 using HarmonyLib;
 using MEROptimizer.MEROptimizer.Application;
+using MEROptimizer.MEROptimizer.Application.Patches;
 
 namespace MEROptimizer.MEROptimizer;
 
@@ -23,12 +24,14 @@ public class Plugin : Plugin<Config>
         _harmony = new($"Math.merOptimizer-{DateTime.Now.Ticks}");
         
         _harmony.PatchAll();
+        BroadcastChangedOnly.Mode = Config.BroadcastChangedOnly ? BroadcastMode.On : BroadcastMode.Off;
 
         base.OnEnabled();
     }
 
     public override void OnDisabled()
     {
+        BroadcastChangedOnly.Mode = BroadcastMode.Off;
         MerOptimizer?.Unload();
         MerOptimizer = null;
         _harmony.UnpatchAll();
