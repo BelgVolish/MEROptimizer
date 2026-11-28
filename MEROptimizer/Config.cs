@@ -82,4 +82,7 @@ public sealed class Config : IConfig
 
     [Description("Разгрузка сервера: рассылка Mirror перебирает на каждое соединение только объекты, изменившиеся за кадр, а не все заспавненные. Игроки получают те же данные. До рестарта переключается командой mero.bcast on|off|verify. false — как раньше")]
     public bool BroadcastChangedOnly { get; set; } = false;
+
+    [Description("Для broadcast_changed_only: не сериализовать объекты, у которых ни один сетевой компонент не помечен изменённым (Mirror всё равно ничего бы не записал). Игроки получают те же данные. До рестарта переключается командой mero.bcast skipclean on|off. false — как раньше")]
+    public bool BroadcastSkipCleanObjects { get; set; } = false;
 }

@@ -25,6 +25,7 @@ public class Plugin : Plugin<Config>
         
         _harmony.PatchAll();
         BroadcastChangedOnly.Mode = Config.BroadcastChangedOnly ? BroadcastMode.On : BroadcastMode.Off;
+        BroadcastChangedOnly.SkipClean = Config.BroadcastSkipCleanObjects;
 
         base.OnEnabled();
     }

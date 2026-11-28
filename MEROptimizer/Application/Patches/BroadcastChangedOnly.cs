@@ -42,6 +42,9 @@ public static class BroadcastChangedOnly
     /// <summary>Текущий режим; меняется конфигом при включении плагина и командой mero.bcast.</summary>
     public static BroadcastMode Mode { get; set; } = BroadcastMode.Off;
 
+    /// <summary>Не звать сериализацию для объектов, у которых ни один компонент не IsDirty(); меняется конфигом и командой mero.bcast skipclean.</summary>
+    public static bool SkipClean { get; set; }
+
     /// <summary>Нашёлся ли метод сериализации Mirror; без него патч всегда пропускает работу игре.</summary>
     public static bool Available => Serialize != null;
 
@@ -133,7 +136,7 @@ public static class BroadcastChangedOnly
             long pairs = 0;
             foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
             {
-                if (identity == null)
+                if (identity == null || (SkipClean && !MayHaveChanges(identity)))
                     continue;
 
                 int observers = identity.observers.Count;
@@ -145,6 +148,9 @@ public static class BroadcastChangedOnly
                 if (state.ownerWriter.Position > 0 || state.observersWriter.Position > 0)
                     Changed.Add(identity);
             }
+
+            if (SkipClean)
+                pairs = ObservingPairs();
 
             Frames++;
             ChangedTotal += Changed.Count;
@@ -159,6 +165,34 @@ public static class BroadcastChangedOnly
             Log.Error($"[MERO] Рассылка только изменённых выключена: ошибка при сборе списка — {ex}");
             return false;
         }
+    }
+
+    // SerializeServer(initialState: false) строит маски только из IsDirty() компонентов: если все false, он ничего не пишет
+    // и ничего не сбрасывает (ClearAllDirtyBits — лишь у записанных), так что пропуск вызова ничего не меняет в следующих кадрах.
+    // IsDirty берёт время из Time.unscaledTimeAsDouble — в пределах кадра то же, что увидит сериализация игры.
+    private static bool MayHaveChanges(NetworkIdentity identity)
+    {
+        NetworkBehaviour[] behaviours = identity.NetworkBehaviours;
+        if (behaviours == null || behaviours.Length > 64)
+            return true; // пусть ValidateComponents внутри сериализации сделает своё
+
+        foreach (NetworkBehaviour behaviour in behaviours)
+        {
+            if (behaviour.IsDirty())
+                return true;
+        }
+
+        return false;
+    }
+
+    // Пары «объект — соединение» со стороны соединений: чистые объекты при SkipClean не обходятся.
+    private static long ObservingPairs()
+    {
+        long pairs = 0;
+        foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+            pairs += connection.observing.Count;
+
+        return pairs;
     }
 
     // То же, что private NetworkServer.SerializeForConnection: владельцу — ownerWriter, остальным — observersWriter.

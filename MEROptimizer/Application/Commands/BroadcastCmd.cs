@@ -13,7 +13,7 @@ public class BroadcastCmd : ICommand
 
     public string[] Aliases { get; } = [];
 
-    public string Description { get; } = "Рассылка Mirror только изменённых объектов: mero.bcast on | off | verify (сверка с игрой, рассылает игра) | status | reset (счётчики). До рестарта, затем — broadcast_changed_only из конфига.";
+    public string Description { get; } = "Рассылка Mirror только изменённых объектов: mero.bcast on | off | verify (сверка с игрой, рассылает игра) | skipclean [on|off] (не сериализовать чистые) | status | reset (счётчики). До рестарта, затем — broadcast_changed_only и broadcast_skip_clean_objects из конфига.";
 
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
@@ -39,6 +39,11 @@ public class BroadcastCmd : ICommand
                 BroadcastChangedOnly.ResetStats();
                 response = "Режим рассылки: " + BroadcastChangedOnly.Mode + " (счётчики сброшены).";
                 return true;
+            case "skipclean":
+                BroadcastChangedOnly.SkipClean = arguments.Count > 1 ? arguments.Array[arguments.Offset + 1].ToLowerInvariant() == "on" : !BroadcastChangedOnly.SkipClean;
+                BroadcastChangedOnly.ResetStats();
+                response = "Пропуск чистых объектов: " + (BroadcastChangedOnly.SkipClean ? "вкл." : "выкл.") + " (счётчики сброшены).";
+                return true;
             case "reset":
                 BroadcastChangedOnly.ResetStats();
                 response = "Счётчики сброшены.";
@@ -47,7 +52,7 @@ public class BroadcastCmd : ICommand
                 response = Status();
                 return true;
             default:
-                response = "mero.bcast on | off | verify | status | reset";
+                response = "mero.bcast on | off | verify | skipclean [on|off] | status | reset";
                 return false;
         }
     }
@@ -58,6 +63,6 @@ public class BroadcastCmd : ICommand
         string avg = frames == 0
             ? "кадров с рассылкой ещё не было"
             : $"кадров {frames}: в среднем изменилось {(double)BroadcastChangedOnly.ChangedTotal / frames:0.0} объектов из пар «объект — соединение» {(double)BroadcastChangedOnly.PairsTotal / frames:0}, отправлено состояний за кадр {(double)BroadcastChangedOnly.Sent / frames:0.0}";
-        return $"Режим рассылки: {BroadcastChangedOnly.Mode}{(BroadcastChangedOnly.Available ? string.Empty : " (недоступен)")}; {avg}; сверено соединений {BroadcastChangedOnly.Verified}, расхождений {BroadcastChangedOnly.Mismatches}.";
+        return $"Режим рассылки: {BroadcastChangedOnly.Mode}{(BroadcastChangedOnly.Available ? string.Empty : " (недоступен)")}{(BroadcastChangedOnly.SkipClean ? ", без чистых объектов" : string.Empty)}; {avg}; сверено соединений {BroadcastChangedOnly.Verified}, расхождений {BroadcastChangedOnly.Mismatches}.";
     }
 }
